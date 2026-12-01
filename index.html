@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>リバウンドロボ練習</title>
+<!-- 検索エンジンに載せない（自分用の非公開扱い） -->
+<meta name="robots" content="noindex,nofollow">
+<meta name="googlebot" content="noindex,nofollow">
+<!-- スマホのホーム画面に追加して使うための設定（PWA） -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16171a">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* ===== 配色トークン ===== */
+:root{
+  --bg:#f6f4ef; --panel:#ffffff; --text:#1f1d1a; --muted:#6b665e; --line:#e3ded3;
+  --grid:#d6ccb8; --cell:#efe8da; --wall:#3b2f25; --center:#4a3d31;
+  --accent:#3e63dd; --ok:#2f9e63; --warn:#c2410c;
+  --r:#e5484d; --g:#2f9e63; --b:#3e63dd; --y:#e2b500; --k:#2b2b30;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16171a; --panel:#1f2024; --text:#ecebe8; --muted:#9b9a96; --line:#30323a;
+    --grid:#3a3c43; --cell:#26272c; --wall:#efe7d8; --center:#43454d;
+    --accent:#7c96f0; --ok:#4cc38a; --warn:#f08c4a;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16171a; --panel:#1f2024; --text:#ecebe8; --muted:#9b9a96; --line:#30323a;
+  --grid:#3a3c43; --cell:#26272c; --wall:#efe7d8; --center:#43454d;
+  --accent:#7c96f0; --ok:#4cc38a; --warn:#f08c4a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:14px;line-height:1.5}
+.app{max-width:1180px;margin:0 auto;padding:12px 16px 32px}
+header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:20px;margin:0;letter-spacing:.04em}
+.sub{color:var(--muted);font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media (max-width:900px){ main{grid-template-columns:1fr} }
+.boardWrap{width:100%;max-width:min(760px,calc(100vh - 150px));margin:0 auto}
+@media (max-width:900px){ .boardWrap{max-width:100%} }
+/* ---- スマホ向け ---- */
+html,body{overscroll-behavior:none}
+button,select,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.miniBar{display:none}
+@media (max-width:900px){
+  .app{padding:8px 8px calc(24px + env(safe-area-inset-bottom))}
+  header{margin-bottom:4px} h1{font-size:16px} .sub#seedLabel{font-size:11px}
+  .miniBar{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:6px 8px;margin-bottom:6px;position:sticky;top:0;z-index:5}
+  .miniBar svg{width:28px;height:28px;flex:none}
+  .miniBar .mg{font-weight:700;font-size:13px;line-height:1.2;flex:1;min-width:0}
+  .miniBar .mg small{display:block;font-weight:600;color:var(--muted);font-size:11px}
+  .miniBar .mg small.ok{color:var(--ok)} .miniBar .mg small.warn{color:var(--warn)}
+  .miniBar .mt{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;line-height:1.2;font-size:13px}
+  .miniBar button{padding:6px 8px}
+  .controls{gap:10px;margin-top:6px}
+  .rsel button{width:44px;height:44px}
+  .dpad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,42px)}
+}
+svg#board{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600;letter-spacing:.05em}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+select,input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row+.row{margin-top:8px}
+.goal{display:flex;align-items:center;gap:10px}
+.goal svg{width:42px;height:42px;flex:none}
+.goalText{font-size:16px;font-weight:700}
+.big{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline}
+.kv .k{color:var(--muted);font-size:12px}
+#status{min-height:1.5em;margin-top:8px;font-weight:600}
+#status.ok{color:var(--ok)} #status.warn{color:var(--warn)}
+.hint{color:var(--muted);margin-top:6px;min-height:1.2em}
+.controls{display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap;margin-top:10px}
+.rsel{display:flex;gap:6px}
+.rsel button{width:40px;height:40px;border-radius:50%;font-weight:700;color:#fff;border:3px solid transparent}
+.rsel button.on{border-color:var(--text)}
+.dpad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(2,36px);gap:4px}
+.dpad button{padding:0}
+.dpad .u{grid-column:2;grid-row:1}.dpad .l{grid-column:1;grid-row:2}.dpad .d{grid-column:2;grid-row:2}.dpad .r{grid-column:3;grid-row:2}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+td,th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--muted);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+details summary{cursor:pointer;font-weight:600}
+details p,details li{color:var(--muted);font-size:13px}
+.tileGrid{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 8px;align-items:center}
+.tileGrid select{width:100%}
+.seam{stroke:var(--wall);stroke-width:1.5;opacity:.25;stroke-dasharray:3 5}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:12px;background:var(--bg)}
+
+/* ===== 盤面 ===== */
+.gridbg{fill:var(--grid)}
+.cell{fill:var(--cell)}
+.wall{stroke:var(--wall);stroke-width:5;stroke-linecap:round;fill:none}
+.border{stroke:var(--wall);stroke-width:6;fill:none}
+.centerBlock{fill:var(--center)}
+.tgt{opacity:.38;transition:opacity .2s}
+.tgt.active{opacity:1}
+#goalRing{fill:none;stroke:var(--text);stroke-width:2.5;stroke-dasharray:6 4;animation:spin 1.2s linear infinite}
+@keyframes spin{to{stroke-dashoffset:-20}}
+.robot{transition-property:transform;transition-timing-function:cubic-bezier(.25,.8,.3,1);cursor:pointer}
+.robot .body{stroke:rgba(0,0,0,.35);stroke-width:1.5}
+.robot .selring{fill:none;stroke:var(--text);stroke-width:2.5;opacity:0}
+.robot.sel .selring{opacity:1}
+.robot text{font-size:14px;font-weight:700;text-anchor:middle;fill:#fff;pointer-events:none}
+.robot.ry text{fill:#2a2200}
+.robot.rk .body{stroke:#b8b8c0;stroke-width:2}
+.robot.bump .body{animation:bump .18s}
+@keyframes bump{50%{transform:scale(.85)}}
+.trail polyline{stroke-width:4;stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:.45}
+.diag{stroke-width:6;stroke-linecap:round}
+.trail circle{opacity:.6}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>リバウンドロボ練習</h1>
+    <span class="sub" id="seedLabel"></span>
+  </header>
+  <main>
+    <section>
+      <div class="miniBar" id="miniBar">
+        <svg id="miniIcon" viewBox="-20 -20 40 40"></svg>
+        <div class="mg"><span id="miniGoal">—</span><small id="miniStatus"></small></div>
+        <div class="mt"><span id="miniTimer">0:00.0</span><br><span id="miniMoves">0手</span> / 最短<span id="miniOpt">?</span></div>
+        <button id="miniHint">ヒント</button>
+        <button id="miniNext" class="primary">次へ</button>
+      </div>
+      <div class="boardWrap">
+        <svg id="board" viewBox="-6 -6 652 652" aria-label="盤面"></svg>
+      </div>
+      <div class="controls">
+        <div class="rsel" id="rsel"></div>
+        <div class="dpad">
+          <button class="u" data-d="0" aria-label="上">▲</button>
+          <button class="l" data-d="3" aria-label="左">◀</button>
+          <button class="d" data-d="2" aria-label="下">▼</button>
+          <button class="r" data-d="1" aria-label="右">▶</button>
+        </div>
+        <div class="row">
+          <button id="btnUndo" title="Z / Backspace">↶ 1手戻す</button>
+          <button id="btnReset" title="Esc">⟲ 最初から</button>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>現在の問題</h2>
+        <div class="goal">
+          <svg id="goalIcon" viewBox="-20 -20 40 40"></svg>
+          <div>
+            <div class="goalText" id="goalText">—</div>
+            <div class="sub" id="goalSub"></div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;gap:20px">
+          <div><div class="sub">経過時間</div><div class="big" id="timer">0:00.0</div></div>
+          <div><div class="sub">手数</div><div class="big" id="moveCount">0</div></div>
+          <div><div class="sub">最短</div><div class="big" id="optimal">?</div></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="sub" for="bidInput">宣言</label>
+          <input type="number" id="bidInput" min="1" max="30" style="width:64px">
+          <button id="btnBid">手で宣言</button>
+          <span class="sub" id="bidLabel"></span>
+        </div>
+        <div id="status"></div>
+        <div class="hint" id="hintText"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnHint">ヒント</button>
+          <button id="btnSolution">解答を見る</button>
+          <button id="btnNext" class="primary">次の問題 ⏎</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>設定</h2>
+        <div class="row">
+          <label for="selMode">ロボット配置</label>
+          <select id="selMode">
+            <option value="continue">前の問題の位置から継続</option>
+            <option value="random">毎回ランダム</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="selMin">最短手数の下限</label>
+          <select id="selMin"></select>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="chkTrail" checked> 移動の軌跡を表示</label>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="chkBlack"> 黒ロボット（5台目）を使う</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>盤面（区画の組み合わせ）</h2>
+        <div class="tileGrid" id="tileGrid"></div>
+        <div class="sub" id="tileMsg" style="margin-top:4px"></div>
+        <div class="row">
+          <button id="btnApplyTiles">この組み合わせで開始</button>
+        </div>
+        <div class="row"><span class="sub">PDFの盤そのまま：</span><span class="row" id="presetBtns" style="gap:6px"></span></div>
+        <div class="row">
+          <button id="btnNewBoard">ランダムな組み合わせ</button>
+          <label class="sub"><input type="checkbox" id="chkDiag"> 斜め壁の区画も使う</label>
+        </div>
+        <div class="row">
+          <input type="number" id="seedInput" placeholder="盤面番号" min="0" max="65535" style="width:120px">
+          <button id="btnLoadSeed">番号で読込</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>成績</h2>
+        <div class="kv" id="statsKv"></div>
+        <table style="margin-top:8px">
+          <thead><tr><th>最近</th><th>手数</th><th>最短</th><th>時間</th></tr></thead>
+          <tbody id="recentBody"></tbody>
+        </table>
+        <div class="row" style="margin-top:8px"><button id="btnClearStats">成績をリセット</button></div>
+      </div>
+
+      <details class="card">
+        <summary>ルールと操作</summary>
+        <ul>
+          <li>中央に示された目標マークへ、同じ色のロボットを移動させます。虹色マークはどのロボットでもOK。</li>
+          <li>ロボットは上下左右に動かすと、壁か他のロボットにぶつかるまで止まらずに進みます。</li>
+          <li>どのロボットを動かしても1手と数えます。他のロボットを「壁代わり」に置くのが攻略のコツです。</li>
+          <li>本来は対戦で手数を宣言して競うゲームです。練習では「宣言」欄で読み切った手数を入力してから実演すると、本番の感覚で練習できます。</li>
+          <li>ゴールすると、コンピューターが求めた最短手数と比較されます。</li>
+          <li>盤面の壁は ricopacman.pdf の4枚の盤（A〜D）から読み取ったものです。4分の1区画（全16区画）に分けてあり、好きな組み合わせで並べられます。目標マークの色と形はこのアプリで割り当てています。</li>
+          <li>盤Dの区画にある色付きの斜め壁は、違う色のロボットが当たると90度曲がって進み続けます。同じ色のロボットは素通りします。斜め壁のマスに止まることはできず、その場合は手前のマスで止まります。</li>
+          <li>黒ロボット（5台目・設定で切替）：他のロボットと同じように動かせて、障害物にもなります。色の目標ではゴールに使えず、ワイルド（虹色）の目標のときだけゴールに使えます。斜め壁では必ず曲がります。</li>
+        </ul>
+        <p>
+          <kbd>1</kbd>〜<kbd>4</kbd>（黒は<kbd>5</kbd>）ロボット選択 / <kbd>↑↓←→</kbd>・<kbd>WASD</kbd> 移動 /
+          <kbd>Z</kbd> 戻す / <kbd>Esc</kbd> 最初から / <kbd>Enter</kbd> 次の問題 / <kbd>H</kbd> ヒント<br>
+          スマホ：ロボットをタップして選択 → 盤面をスワイプ、または進みたい方向のマスをタップ。
+        </p>
+      </details>
+    </aside>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* =========================================================
+   定数
+   ========================================================= */
+const N = 16, S = 40;                      // 盤サイズと1マスの描画サイズ
+const DR = [-1, 0, 1, 0], DC = [0, 1, 0, -1]; // 方向：0北 1東 2南 3西
+const DBIT = [1, 2, 4, 8];
+const COLORS = ['r', 'g', 'b', 'y', 'k'];          // 5台目は黒ロボット
+const COLOR_NAMES = ['赤', '緑', '青', '黄', '黒'];
+const SHAPE_NAMES = ['丸', '三角', '四角', 'ひし形'];
+const CENTER_CELLS = [7 * 16 + 7, 7 * 16 + 8, 8 * 16 + 7, 8 * 16 + 8];
+
+/* =========================================================
+   最短手数ソルバー（幅優先探索）
+   ※ Web Worker でも動くよう、この関数だけで完結させている
+   ========================================================= */
+function solveRR(p) {
+  const nxt = p.nxt, target = p.target, color = p.color;
+  const R = p.robots.length;                       // ロボット台数（4 または 5）
+  const MAXS = p.maxStates || 3000000, maxDepth = p.maxDepth || 20;
+  const HBITS = 23, HSIZE = 1 << HBITS, HMASK = HSIZE - 1;
+  // 大きな配列は使い回す（毎回確保するとGCが重い）。5台は32bitに収まらないので Float64 で持つ
+  let B = solveRR._b;
+  if (!B || B.maxs !== MAXS) {
+    B = solveRR._b = { maxs: MAXS, table: new Float64Array(HSIZE),
+      st: new Float64Array(MAXS), par: new Int32Array(MAXS), mv: new Uint8Array(MAXS) };
+  } else B.table.fill(0);
+  const table = B.table, st = B.st, par = B.par, mv = B.mv;
+  // 斜め壁がある盤では色で動きが変わるため、ロボットを区別したまま（同一視しない）
+  const dt = p.diagType || null, dc = p.diagColor || null;
+  const SL = [1, 0, 3, 2], BS = [3, 2, 1, 0];
+  const tmp = new Array(R);
+
+  function enc(a) { let k = 0; for (let j = R - 1; j >= 0; j--) k = k * 256 + a[j]; return k; }
+  // 状態キー：目標ロボット以外は区別しない（並べ替えて同一視）→ 探索量を大幅削減
+  function canon(a) {
+    if (dt) return enc(a);
+    let m = 0, start = 0;
+    if (color >= 0) { tmp[0] = a[color]; m = 1; start = 1; for (let j = 0; j < R; j++) if (j !== color) tmp[m++] = a[j]; }
+    else for (let j = 0; j < R; j++) tmp[m++] = a[j];
+    for (let x = start + 1; x < R; x++) { const v = tmp[x]; let y = x - 1; while (y >= start && tmp[y] > v) { tmp[y + 1] = tmp[y]; y--; } tmp[y + 1] = v; }
+    return enc(tmp) + 1;   // 0 は空き番の印なので +1
+  }
+  function insert(key) {
+    const lo = key % 4294967296, hi = (key - lo) / 4294967296;
+    let h = Math.imul((lo | 0) ^ Math.imul(hi | 0, 0x85EBCA6B), 0x9E3779B1) >>> (32 - HBITS);
+    while (table[h] !== 0) { if (table[h] === key) return false; h = (h + 1) & HMASK; }
+    table[h] = key; return true;
+  }
+  const pos = p.robots.slice();
+  st[0] = enc(pos); par[0] = -1;
+  insert(canon(pos));
+  let head = 0, tail = 1, depth = 0, levelEnd = 1;
+  while (head < tail) {
+    if (head === levelEnd) { depth++; levelEnd = tail; }
+    if (depth >= maxDepth) return { status: 'limit', depth: depth + 1 };
+    let s = st[head];
+    for (let j = 0; j < R; j++) { pos[j] = s % 256; s = (s - pos[j]) / 256; }
+    for (let i = 0; i < R; i++) {
+      const from = pos[i];
+      for (let d = 0; d < 4; d++) {
+        let c = from, dir = d, steps = 0, last = from;
+        for (;;) {
+          const n = nxt[c * 4 + dir];
+          if (n < 0) break;
+          let occ = false;
+          for (let j = 0; j < R; j++) if (pos[j] === n) { occ = true; break; }
+          if (occ) break;
+          c = n;
+          if (dt && dt[c]) { if (dc[c] !== i) dir = dt[c] === 1 ? SL[dir] : BS[dir]; }
+          else last = c;
+          if (++steps > 300) break;
+        }
+        if (dt && dt[c]) c = last;   // 斜め壁のマスには止まれない → 手前で止まる
+        if (c === from) continue;
+        pos[i] = c;
+        const key = canon(pos);
+        const ns = enc(pos);
+        pos[i] = from;
+        if (!insert(key)) continue;
+        if (tail >= MAXS) return { status: 'limit', depth: depth + 1 };
+        st[tail] = ns; par[tail] = head; mv[tail] = i * 4 + d; tail++;
+        if (c === target && (color < 0 || i === color)) {
+          // ゴール到達：手順を逆にたどって復元
+          const path = [];
+          for (let k = tail - 1; par[k] >= 0; k = par[k]) path.push([mv[k] >> 2, mv[k] & 3]);
+          path.reverse();
+          return { status: 'found', length: path.length, path, states: tail };
+        }
+      }
+    }
+    head++;
+  }
+  return { status: 'none', depth };
+}
+
+/* ---- ソルバー呼び出し（Worker が使えなければメインスレッドで実行） ---- */
+let worker = null, reqId = 0;
+const pending = new Map();
+try {
+  const src = solveRR.toString() +
+    '\nself.onmessage=function(e){self.postMessage({id:e.data.id,res:solveRR(e.data.p)});};';
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  worker.onmessage = e => { const q = pending.get(e.data.id); pending.delete(e.data.id); if (q) q.resolve(e.data.res); };
+  worker.onerror = () => {
+    worker = null;
+    for (const [, q] of pending) q.resolve(solveRR(q.p));
+    pending.clear();
+  };
+} catch (e) { worker = null; }
+function solve(p) {
+  if (!worker) return new Promise(res => setTimeout(() => res(solveRR(p)), 0));
+  const id = ++reqId;
+  return new Promise(resolve => { pending.set(id, { resolve, p }); worker.postMessage({ id, p }); });
+}
+
+/* =========================================================
+   盤面生成（盤面番号＝シードから毎回同じ盤を再現できる）
+   ========================================================= */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function shuffle(arr, rnd = Math.random) {
+  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  return arr;
+}
+
+/* ---- 盤面データ（ricopacman.pdf の壁配置を読み取ったもの） ----
+   PDFの4枚の盤（A〜D）を4分の1区画に分けた全16区画。Dは斜め壁入り。
+   各区画は左上象限の向き（中央ブロックが右下）に正規化して記述：
+     w=[行, 列, 方向(0北1東2南3西)] の壁、t=[行, 列] の目標マス、
+     x=[行, 列, 種類(1「／」2「＼」), 色] の斜め壁（同じ色のロボットは素通り） */
+const QUADS = [{"w":[[0,1,1],[0,4,2],[1,1,2],[1,3,1],[2,1,1],[3,6,1],[3,6,2],[5,0,2],[6,2,1],[6,3,2]],"t":[[1,4],[2,1],[3,6],[6,3]],"x":[]},{"w":[[0,3,1],[1,5,1],[2,0,1],[2,5,0],[3,1,0],[4,0,0],[4,5,1],[4,6,0],[6,2,0],[6,2,1]],"t":[[1,5],[2,1],[4,6],[6,2]],"x":[]},{"w":[[0,4,3],[1,6,2],[1,6,3],[2,1,2],[3,2,3],[3,5,2],[4,5,3],[5,2,2],[5,3,3],[5,7,1],[5,7,2],[6,0,2]],"t":[[1,6],[3,1],[4,5],[5,2],[5,7]],"x":[]},{"w":[[0,4,3],[2,6,3],[3,5,0],[4,2,0],[4,3,3],[5,0,0],[5,7,3],[6,1,0],[6,1,3],[6,7,0]],"t":[[2,5],[4,2],[5,7],[6,1]],"x":[]},{"w":[[0,1,1],[0,3,2],[1,2,1],[3,6,1],[3,6,2],[4,0,1],[4,1,2],[5,4,2],[6,0,2],[6,4,1]],"t":[[1,3],[3,6],[4,1],[6,4]],"x":[]},{"w":[[0,5,1],[2,2,1],[2,3,0],[3,4,1],[4,0,0],[4,2,0],[4,2,1],[4,5,0],[5,4,1],[6,4,0]],"t":[[2,3],[3,5],[4,2],[5,4]],"x":[]},{"w":[[0,3,3],[1,5,2],[1,5,3],[2,7,1],[2,7,2],[3,0,2],[4,2,2],[4,3,3],[4,5,2],[5,1,2],[5,5,3],[6,2,3]],"t":[[1,5],[2,7],[4,2],[5,5],[6,1]],"x":[]},{"w":[[0,2,3],[1,4,0],[1,5,3],[3,1,3],[4,1,0],[5,5,0],[5,5,3],[6,0,0],[6,4,3],[7,3,0]],"t":[[1,4],[3,1],[5,5],[6,3]],"x":[]},{"w":[[0,4,1],[1,1,2],[1,6,1],[1,6,2],[2,0,1],[4,6,2],[5,0,2],[5,6,1],[6,2,1],[6,3,2]],"t":[[1,6],[2,1],[5,6],[6,3]],"x":[]},{"w":[[0,4,1],[1,1,1],[1,2,0],[3,5,1],[4,6,0],[5,0,0],[5,4,0],[5,4,1],[6,1,1],[7,1,0]],"t":[[1,2],[3,6],[5,4],[6,1]],"x":[]},{"w":[[0,5,3],[1,2,2],[1,3,3],[3,1,2],[3,1,3],[3,6,2],[4,0,2],[4,6,3],[5,5,2],[6,6,3],[7,3,2],[7,4,3]],"t":[[1,2],[3,1],[4,6],[6,5],[7,3]],"x":[]},{"w":[[0,4,3],[1,1,3],[2,1,0],[2,6,0],[2,7,3],[4,3,3],[5,2,0],[5,7,0],[5,7,3],[6,0,0]],"t":[[1,1],[2,6],[4,2],[5,7]],"x":[]},{"w":[[0,5,1],[2,1,2],[3,0,1],[4,6,1],[4,6,2],[5,0,2],[5,2,2],[6,2,1],[6,3,2]],"t":[[3,1],[4,6],[6,2],[6,3]],"x":[[1,4,1,1],[7,5,2,3]]},{"w":[[0,2,1],[2,5,1],[2,6,0],[3,5,0],[5,0,1],[6,1,0],[7,0,0],[7,4,0],[7,4,1]],"t":[[2,5],[2,6],[5,1],[7,4]],"x":[[1,2,1,2],[4,7,2,0]]},{"w":[[0,5,3],[1,6,2],[2,2,2],[2,6,3],[3,3,2],[3,3,3],[5,1,2],[5,2,3],[6,0,2],[7,5,2],[7,6,3]],"t":[[2,6],[3,2],[3,3],[5,1],[7,5]],"x":[[1,2,2,0],[6,3,2,1]]},{"w":[[0,5,3],[2,7,3],[3,0,0],[3,6,0],[4,2,0],[4,3,3],[5,3,0],[6,5,0],[6,5,3]],"t":[[2,6],[4,2],[4,3],[6,5]],"x":[[1,4,2,2],[3,6,2,3]]}];
+const PRESETS = [[0, 1, 3, 2], [4, 5, 7, 6], [8, 9, 11, 10], [12, 13, 15, 14]];
+const POS_NAMES = ['左上', '右上', '右下', '左下'];
+const SLASH = [1, 0, 3, 2], BACKSLASH = [3, 2, 1, 0];   // 斜め壁での進行方向の変化
+// 区画名：元の盤の文字＋元の位置（例：A左上）
+const quadName = qi => { const b = qi >> 2; return 'ABCD'[b] + POS_NAMES[PRESETS[b].indexOf(qi)] + (QUADS[qi].x.length ? '（斜め）' : ''); };
+
+/* 盤面番号 ⇔ 組み合わせ：4か所の区画番号(0〜15)を16進4桁として並べた数 */
+const BOARD_COUNT = 65536;
+function permOf(k) {
+  const pool = [0, 1, 2, 3], res = [];
+  for (let n = 4; n >= 1; n--) { const f = [1, 1, 2, 6][n - 1]; res.push(pool.splice(Math.floor(k / f) % n, 1)[0]); k %= f; }
+  return res;
+}
+const decodeBoard = id => [(id >> 12) & 15, (id >> 8) & 15, (id >> 4) & 15, id & 15];
+const encodeBoard = pos => new Set(pos).size === 4 ? ((pos[0] << 12) | (pos[1] << 8) | (pos[2] << 4) | pos[3]) : -1;
+const validBoard = id => id >= 0 && id < BOARD_COUNT && new Set(decodeBoard(id)).size === 4;
+
+function generateBoard(id) {
+  const seed = id;
+  const pos = decodeBoard(id);
+  const walls = new Uint8Array(256);
+  const diagType = new Int8Array(256), diagColor = new Int8Array(256);
+  const setWall = (cell, d) => {
+    walls[cell] |= DBIT[d];
+    const r = (cell >> 4) + DR[d], c = (cell & 15) + DC[d];
+    if (r >= 0 && r < N && c >= 0 && c < N) walls[r * 16 + c] |= DBIT[(d + 2) % 4];
+  };
+  // 左上象限の座標を時計回りに k 回転して各象限へ配置
+  const rot = (r, c, d, k) => { for (let i = 0; i < k; i++) { const nr = c, nc = 15 - r; r = nr; c = nc; d = (d + 1) % 4; } return [r, c, d]; };
+
+  const targets = [];
+  for (let q = 0; q < 4; q++) {
+    const qd = QUADS[pos[q]];
+    for (const [r, c, d] of qd.w) { const [gr, gc, gd] = rot(r, c, d, q); setWall(gr * 16 + gc, gd); }
+    // 目標マークの割り当て（壁以外はアプリ独自）：
+    //   形＝置き場所ごと、色＝区画ごとに固定の並び。5個ある区画は中央寄り(行/列7)の1個をワイルドにする
+    let wildIdx = -1;
+    if (qd.t.length >= 5) { wildIdx = qd.t.findIndex(([r, c]) => r === 7 || c === 7); if (wildIdx < 0) wildIdx = qd.t.length - 1; }
+    const perm = permOf((pos[q] * 7) % 24);
+    let k = 0;
+    qd.t.forEach(([r, c], i) => {
+      const [gr, gc] = rot(r, c, 0, q);
+      if (i === wildIdx) targets.push({ cell: gr * 16 + gc, color: -1, shape: -1 });
+      else { targets.push({ cell: gr * 16 + gc, color: perm[k % 4], shape: q }); k++; }
+    });
+    for (const [r, c, typ, col] of qd.x) {
+      const [gr, gc] = rot(r, c, 0, q);
+      // 90度回転するごとに「／」と「＼」が入れ替わる
+      diagType[gr * 16 + gc] = q % 2 === 0 ? typ : 3 - typ;
+      diagColor[gr * 16 + gc] = col;
+    }
+    // 中央2×2ブロックの外周壁
+    for (const d of [0, 3]) { const [gr, gc, gd] = rot(7, 7, d, q); setWall(gr * 16 + gc, gd); }
+  }
+
+  // 移動テーブル：nxt[cell*4+dir] = 隣のマス（壁・盤外なら -1）
+  const nxt = new Int16Array(1024);
+  for (let cell = 0; cell < 256; cell++) for (let d = 0; d < 4; d++) {
+    const r = (cell >> 4) + DR[d], c = (cell & 15) + DC[d];
+    nxt[cell * 4 + d] = (walls[cell] & DBIT[d]) || r < 0 || r >= N || c < 0 || c >= N ? -1 : r * 16 + c;
+  }
+  const hasDiag = diagType.some(v => v > 0);
+  return { seed, pos, walls, nxt, targets, diagType, diagColor, hasDiag };
+}
+
+/* =========================================================
+   ゲーム状態
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const svg = $('board');
+let board = null;
+let robots = [0, 0, 0, 0];   // 各ロボットのマス番号（黒ロボット使用時は5台）
+let startRobots = null;      // 問題開始時の配置
+let prob = null;             // 現在の問題
+let history = [];            // 手順 [{i, d, from, to}]
+let sel = 0;                 // 選択中ロボット
+let solved = false, recorded = false, viewedSolution = false;
+let hintLevel = 0, bid = null;
+let t0 = 0, tEnd = null, timerId = null;
+let busy = false, playing = false, animUntil = 0;
+let remaining = [];          // まだ出題していない目標チップの番号
+let genToken = 0;
+
+const settings = loadJSON('rebound-robo-settings', { mode: 'continue', minMoves: 3, trail: true, diag: false, black: false });
+const robotCount = () => settings.black ? 5 : 4;
+let stats = loadJSON('rebound-robo-stats-v1', { played: 0, optimal: 0, excess: 0, time: 0, recent: [] });
+
+function loadJSON(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(def, v) : def; } catch (e) { return def; } }
+function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存不可でも続行 */ } }
+
+/* ---- 移動計算 ---- */
+// 移動先と通過経路（曲がり角のマス）を返す
+function moveInfo(rs, i, d) {
+  let c = rs[i], dir = d, steps = 0, last = c;
+  const path = [c];
+  for (;;) {
+    const n = board.nxt[c * 4 + dir];
+    if (n < 0 || rs.includes(n)) break;
+    c = n; steps++;
+    const t = board.diagType[c];
+    if (t) { if (board.diagColor[c] !== i) { dir = t === 1 ? SLASH[dir] : BACKSLASH[dir]; path.push(c); } }
+    else last = c;
+    if (steps > 300) break;
+  }
+  if (board.diagType[c]) {
+    // 斜め壁のマスには止まれない → 最後に通った普通のマスまで戻る
+    c = last;
+    while (path.length > 1 && board.diagType[path[path.length - 1]]) path.pop();
+  }
+  if (path[path.length - 1] !== c) path.push(c);
+  return { to: c, path, steps };
+}
+const destOf = (rs, i, d) => moveInfo(rs, i, d).to;
+function isGoal(rs) {
+  if (!prob) return false;
+  return prob.chip.color >= 0 ? rs[prob.chip.color] === prob.cell : rs.includes(prob.cell);
+}
+function randomRobots() {
+  const banned = new Set([...CENTER_CELLS, ...board.targets.map(t => t.cell)]);
+  for (let c = 0; c < 256; c++) if (board.diagType[c]) banned.add(c);   // 斜め壁マスには置かない
+  const rs = [];
+  while (rs.length < robotCount()) {
+    const c = Math.floor(Math.random() * 256);
+    if (!banned.has(c) && !rs.includes(c)) rs.push(c);
+  }
+  return rs;
+}
+
+/* =========================================================
+   描画
+   ========================================================= */
+const cx = c => (c & 15) * S + S / 2, cy = c => (c >> 4) * S + S / 2;
+
+function shapeSVG(shape, color, x, y, s) {
+  if (shape < 0) {
+    // ワイルド：4色の扇形
+    let h = '';
+    for (let k = 0; k < 4; k++) {
+      const a0 = k * Math.PI / 2 - Math.PI / 4, a1 = a0 + Math.PI / 2;
+      h += `<path d="M${x} ${y}L${x + s * Math.cos(a0)} ${y + s * Math.sin(a0)}A${s} ${s} 0 0 1 ${x + s * Math.cos(a1)} ${y + s * Math.sin(a1)}Z" style="fill:var(--${COLORS[k]})"/>`;
+    }
+    return h;
+  }
+  const st = `style="fill:var(--${COLORS[color]})"`;
+  switch (shape) {
+    case 0: return `<circle cx="${x}" cy="${y}" r="${s * 0.9}" ${st}/>`;
+    case 1: return `<polygon points="${x},${y - s} ${x + s * 0.95},${y + s * 0.75} ${x - s * 0.95},${y + s * 0.75}" ${st}/>`;
+    case 2: return `<rect x="${x - s * 0.8}" y="${y - s * 0.8}" width="${s * 1.6}" height="${s * 1.6}" rx="2" ${st}/>`;
+    default: return `<polygon points="${x},${y - s} ${x + s},${y} ${x},${y + s} ${x - s},${y}" ${st}/>`;
+  }
+}
+
+function renderBoard() {
+  let h = `<rect class="gridbg" x="0" y="0" width="${N * S}" height="${N * S}"/>`;
+  for (let c = 0; c < 256; c++) {
+    if (CENTER_CELLS.includes(c)) continue;
+    h += `<rect class="cell" x="${(c & 15) * S + 1}" y="${(c >> 4) * S + 1}" width="${S - 2}" height="${S - 2}" rx="3"/>`;
+  }
+  board.targets.forEach((t, k) => {
+    h += `<g class="tgt" id="tgt${k}">${shapeSVG(t.shape, t.color, cx(t.cell), cy(t.cell), 11)}</g>`;
+  });
+  h += `<rect id="goalRing" x="0" y="0" width="${S - 4}" height="${S - 4}" rx="6" style="display:none"/>`;
+  // ボード片の境界（うっすら表示）
+  h += `<line class="seam" x1="${8 * S}" y1="0" x2="${8 * S}" y2="${N * S}"/><line class="seam" x1="0" y1="${8 * S}" x2="${N * S}" y2="${8 * S}"/>`;
+  h += `<g class="trail" id="trail"></g>`;
+  // 壁
+  let d = '';
+  for (let c = 0; c < 256; c++) {
+    const x = (c & 15) * S, y = (c >> 4) * S;
+    if ((board.walls[c] & 2) && (c & 15) < 15) d += `M${x + S} ${y}V${y + S}`;
+    if ((board.walls[c] & 4) && (c >> 4) < 15) d += `M${x} ${y + S}H${x + S}`;
+  }
+  h += `<path class="wall" d="${d}"/>`;
+  // 斜め壁（同じ色のロボットは素通り）
+  for (let c = 0; c < 256; c++) {
+    const t = board.diagType[c]; if (!t) continue;
+    const x = (c & 15) * S, y = (c >> 4) * S, m = 6;
+    const [x1, y1, x2, y2] = t === 1 ? [x + m, y + S - m, x + S - m, y + m] : [x + m, y + m, x + S - m, y + S - m];
+    h += `<line class="diag" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:var(--${COLORS[board.diagColor[c]]})"/>`;
+  }
+  h += `<rect class="border" x="0" y="0" width="${N * S}" height="${N * S}" rx="3"/>`;
+  h += `<rect class="centerBlock" x="${7 * S + 1}" y="${7 * S + 1}" width="${2 * S - 2}" height="${2 * S - 2}" rx="6"/>`;
+  h += `<g id="centerChip"></g>`;
+  h += `<g id="robots">`;
+  for (let i = 0; i < 5; i++) {
+    h += `<g class="robot r${COLORS[i]}" id="robot${i}" data-i="${i}"><circle class="selring" r="18"/><circle class="body" r="14" style="fill:var(--${COLORS[i]})"/><text y="5">${i + 1}</text></g>`;
+  }
+  h += `</g>`;
+  svg.innerHTML = h;
+  const preset = PRESETS.findIndex(p => p.every((v, q) => v === board.pos[q]));
+  $('seedLabel').textContent = `盤面番号 ${board.seed}` + (preset >= 0 ? `＝PDFの盤${'ABCD'[preset]}` : '') + '（' +
+    board.pos.map((p, q) => `${POS_NAMES[q]}:${quadName(p)}`).join(' / ') + '）';
+  // 組み合わせ選択欄を現在の盤面に合わせる
+  board.pos.forEach((p, q) => { $('tileSel' + q).value = p; });
+  $('tileMsg').textContent = '4か所に別々の区画を選びます（区画は自動で向きを合わせます）';
+  $('tileMsg').style.color = '';
+  placeRobots(true);
+}
+
+function placeRobots(instant, onlyIdx = -1, dist = 0) {
+  $('robot4').style.display = robots.length > 4 ? '' : 'none';
+  for (let i = 0; i < robots.length; i++) {
+    if (onlyIdx >= 0 && i !== onlyIdx) continue;
+    const g = $('robot' + i);
+    g.style.transitionDuration = instant ? '0ms' : (90 + dist * 32) + 'ms';
+    g.style.transform = `translate(${cx(robots[i])}px,${cy(robots[i])}px)`;
+    g.classList.toggle('sel', i === sel);
+  }
+}
+function updateSelection() {
+  for (let i = 0; i < 5; i++) $('robot' + i).classList.toggle('sel', i === sel);
+  document.querySelectorAll('#rsel button').forEach((b, i) => b.classList.toggle('on', i === sel));
+}
+
+function renderProblem() {
+  board.targets.forEach((t, k) => $('tgt' + k).classList.toggle('active', prob && k === prob.tIdx));
+  const ring = $('goalRing');
+  const cc = $('centerChip');
+  if (!prob) { ring.style.display = 'none'; cc.innerHTML = ''; return; }
+  ring.style.display = '';
+  ring.setAttribute('x', (prob.cell & 15) * S + 2);
+  ring.setAttribute('y', (prob.cell >> 4) * S + 2);
+  cc.innerHTML = shapeSVG(prob.chip.shape, prob.chip.color, 8 * S, 8 * S, 24);
+  $('goalIcon').innerHTML = shapeSVG(prob.chip.shape, prob.chip.color, 0, 0, 16);
+  $('miniIcon').innerHTML = $('goalIcon').innerHTML;
+  $('goalText').textContent = prob.chip.color < 0 ? 'ワイルド（どのロボットでも可）'
+    : `${COLOR_NAMES[prob.chip.color]}の${SHAPE_NAMES[prob.chip.shape]}`;
+  $('miniGoal').textContent = $('goalText').textContent.replace('（どのロボットでも可）', '');
+  $('goalSub').textContent = prob.chip.color < 0 ? '虹色マスにいずれかのロボット'
+    : `${COLOR_NAMES[prob.chip.color]}ロボット（${prob.chip.color + 1}）を移動`;
+}
+
+function renderTrail() {
+  const g = $('trail');
+  if (!settings.trail) { g.innerHTML = ''; return; }
+  let h = '';
+  for (const m of history) {
+    const o = (m.i - 1.5) * 3; // ロボットごとに少しずらして重なりを避ける
+    const pts = m.path.map(c => `${cx(c) + o},${cy(c) + o}`).join(' ');
+    h += `<polyline points="${pts}" style="stroke:var(--${COLORS[m.i]})"/>`;
+    h += `<circle cx="${cx(m.from) + o}" cy="${cy(m.from) + o}" r="4" style="fill:var(--${COLORS[m.i]})"/>`;
+  }
+  g.innerHTML = h;
+}
+
+function optimalText() {
+  if (!prob) return '?';
+  const r = prob.res;
+  if (r.status === 'found') return String(r.length);
+  if (r.status === 'limit') return `${r.depth}+`;
+  return '解なし';
+}
+
+function updatePanel() {
+  $('moveCount').textContent = history.length;
+  $('miniMoves').textContent = history.length + '手';
+  $('miniNext').disabled = busy;
+  const reveal = solved || viewedSolution || hintLevel >= 1;
+  $('optimal').textContent = reveal ? optimalText() : '?';
+  $('miniOpt').textContent = $('optimal').textContent;
+  $('btnUndo').disabled = busy || playing || history.length === 0;
+  $('btnReset').disabled = busy || playing || history.length === 0;
+  $('btnHint').disabled = busy || playing || !prob || prob.res.status !== 'found' || hintLevel >= 3;
+  $('miniHint').disabled = $('btnHint').disabled;
+  $('btnSolution').disabled = busy || playing || !prob || prob.res.status !== 'found';
+  $('btnNext').disabled = busy;
+  $('btnBid').disabled = busy || !prob || bid !== null || solved;
+  $('bidLabel').textContent = bid ? `${bid.n}手（${fmtTime(bid.t)}）` : '';
+}
+
+function setStatus(msg, cls = '') {
+  const s = $('status'); s.textContent = msg; s.className = cls;
+  const m = $('miniStatus'); m.textContent = msg; m.className = cls;
+}
+
+function fmtTime(ms) {
+  const t = Math.max(0, ms) / 1000, m = Math.floor(t / 60), s = t - m * 60;
+  return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
+}
+function tick() { const t = fmtTime((tEnd ?? performance.now()) - t0); $('timer').textContent = t; $('miniTimer').textContent = t; }
+
+/* =========================================================
+   操作
+   ========================================================= */
+function move(i, d) {
+  if (!prob || busy) return false;
+  const from = robots[i], mi = moveInfo(robots, i, d), to = mi.to;
+  if (to === from) {
+    const g = $('robot' + i); g.classList.remove('bump'); void g.getBBox(); g.classList.add('bump');
+    return false;
+  }
+  robots[i] = to;
+  history.push({ i, d, from, to, path: mi.path });
+  animUntil = performance.now() + animatePath(i, mi.path);
+  renderTrail();
+  if (!solved && isGoal(robots)) onSolved();
+  updatePanel();
+  return true;
+}
+
+// 経路（曲がり角ごと）に沿ってロボットを動かす。所要時間(ms)を返す
+let animTimers = [];
+function animatePath(i, path) {
+  animTimers.forEach(clearTimeout); animTimers = [];
+  const g = $('robot' + i);
+  let t = 0;
+  for (let k = 1; k < path.length; k++) {
+    const a = path[k - 1], b = path[k];
+    const dist = Math.abs((b >> 4) - (a >> 4)) + Math.abs((b & 15) - (a & 15));
+    const dur = (path.length > 2 ? 40 : 90) + dist * 32;
+    const run = () => {
+      g.style.transitionDuration = dur + 'ms';
+      g.style.transform = `translate(${cx(b)}px,${cy(b)}px)`;
+    };
+    if (t === 0) run(); else animTimers.push(setTimeout(run, t));
+    t += dur;
+  }
+  return t;
+}
+
+function onSolved() {
+  solved = true;
+  tEnd = performance.now(); tick();
+  const n = history.length, r = prob.res;
+  let msg, cls = 'ok';
+  if (viewedSolution) {
+    msg = '解答を表示しました。';
+  } else if (r.status === 'found') {
+    const ex = n - r.length;
+    msg = ex === 0 ? `ゴール！ ${n}手 — 最短解です 🎉` : `ゴール！ ${n}手（最短 ${r.length}手より ${ex}手多い）`;
+    if (ex > 0) cls = 'warn';
+  } else {
+    msg = `ゴール！ ${n}手`;
+  }
+  if (bid && !viewedSolution) msg += n <= bid.n ? `／宣言 ${bid.n}手 達成` : `／宣言 ${bid.n}手 失敗`;
+  setStatus(msg, cls);
+  if (!recorded && !viewedSolution && r.status === 'found') {
+    recorded = true;
+    const time = tEnd - t0;
+    stats.played++;
+    if (n === r.length) stats.optimal++;
+    stats.excess += n - r.length;
+    stats.time += time;
+    stats.recent.unshift({ n, opt: r.length, time, hint: hintLevel });
+    stats.recent = stats.recent.slice(0, 10);
+    saveJSON('rebound-robo-stats-v1', stats);
+    renderStats();
+  }
+}
+
+function undo() {
+  if (!history.length || busy || playing) return;
+  const m = history.pop();
+  robots[m.i] = m.from;
+  placeRobots(false, m.i, 2);
+  renderTrail();
+  if (solved && !isGoal(robots)) { solved = false; tEnd = null; setStatus(''); }
+  updatePanel();
+}
+function resetPos() {
+  if (busy || playing || !startRobots) return;
+  robots = startRobots.slice();
+  history = [];
+  placeRobots(false, -1, 3);
+  renderTrail();
+  if (solved) { solved = false; tEnd = null; setStatus(''); }
+  updatePanel();
+}
+
+function showHint() {
+  if (!prob || prob.res.status !== 'found' || hintLevel >= 3) return;
+  hintLevel++;
+  const path = prob.res.path;
+  const parts = [`最短 ${path.length}手`];
+  if (hintLevel >= 2) {
+    const used = [...new Set(path.map(m => m[0]))].sort().map(i => COLOR_NAMES[i]);
+    parts.push(`使うロボット：${used.join('・')}`);
+  }
+  if (hintLevel >= 3) {
+    const [i, d] = path[0];
+    parts.push(`最初の1手：${COLOR_NAMES[i]}を${['↑', '→', '↓', '←'][d]}`);
+  }
+  $('hintText').textContent = 'ヒント：' + parts.join('／');
+  $('miniStatus').textContent = $('hintText').textContent; $('miniStatus').className = '';
+  updatePanel();
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function playSolution() {
+  if (!prob || prob.res.status !== 'found' || playing) return;
+  viewedSolution = true;
+  robots = startRobots.slice(); history = []; solved = false; tEnd = null;
+  placeRobots(false, -1, 3); renderTrail(); setStatus('解答を再生中…');
+  playing = true; updatePanel();
+  const token = genToken;
+  await sleep(450);
+  for (const [i, d] of prob.res.path) {
+    if (token !== genToken) return;
+    sel = i; updateSelection();
+    playing = false; move(i, d); playing = true;
+    await sleep(650);
+  }
+  playing = false;
+  updatePanel();
+}
+
+function doBid() {
+  const n = parseInt($('bidInput').value, 10);
+  if (!(n > 0) || !prob || solved) return;
+  bid = { n, t: performance.now() - t0 };
+  updatePanel();
+}
+
+/* =========================================================
+   出題
+   ========================================================= */
+async function newProblem(freshRobots = false) {
+  const my = ++genToken;
+  playing = false;
+  busy = true;
+  setStatus('問題を作成中…'); $('hintText').textContent = '';
+  updatePanel();
+
+  const randomMode = settings.mode === 'random' || freshRobots || !startRobots || startRobots.length !== robotCount();
+  // 継続モード：前の問題を解いていればその位置、解いていなければ開始位置から
+  const baseRobots = randomMode ? null : (solved ? robots.slice() : startRobots.slice());
+  const minM = Math.max(2, settings.minMoves);
+  if (remaining.length === 0) remaining = board.targets.map((_, k) => k);
+
+  const candidates = randomMode ? [] : shuffle(remaining.slice());
+  const maxAttempts = randomMode ? 120 : candidates.length;
+  const tStart = performance.now();
+  let best = null, accepted = null;
+
+  for (let a = 0; a < maxAttempts; a++) {
+    const tIdx = randomMode ? remaining[Math.floor(Math.random() * remaining.length)] : candidates[a];
+    const t = board.targets[tIdx];
+    const rs = randomMode ? randomRobots() : baseRobots;
+    const chip = { color: t.color, shape: t.shape };
+    // すでにゴール状態のものは除外
+    if (chip.color >= 0 ? rs[chip.color] === t.cell : rs.includes(t.cell)) continue;
+    const res = await solve({ nxt: board.nxt, robots: rs, target: t.cell, color: chip.color, maxDepth: 20, maxStates: 4000000,
+      diagType: board.hasDiag ? board.diagType : null, diagColor: board.hasDiag ? board.diagColor : null });
+    if (my !== genToken) return; // 新しい要求が来たら破棄
+    const len = res.status === 'found' ? res.length : res.status === 'limit' ? 99 : -1;
+    const cand = { tIdx, chip, cell: t.cell, res, robots: rs.slice(), len };
+    if (len >= minM && len < 99) { accepted = cand; break; }
+    // 下限を満たさない場合の予備：下限に近い・解けるものを優先
+    if (len >= 2 && len < 99 && (!best || len > best.len)) best = cand;
+    if (performance.now() - tStart > 10000 && best) break;
+  }
+
+  let note = '';
+  if (!accepted) {
+    accepted = best;
+    if (!accepted) { busy = false; setStatus('問題を作れませんでした。新しい盤面を試してください。', 'warn'); updatePanel(); return; }
+    note = `※ 条件（最短${minM}手以上）を満たす配置が見つからず、最短${accepted.len}手の問題です`;
+    if (!randomMode) note += '（「毎回ランダム」なら見つかりやすくなります）';
+  }
+
+  prob = accepted;
+  remaining = remaining.filter(k => k !== prob.tIdx);
+  robots = prob.robots.slice();
+  startRobots = prob.robots.slice();
+  history = []; solved = false; recorded = false; viewedSolution = false; hintLevel = 0; bid = null;
+  $('bidInput').value = '';
+  if (prob.chip.color >= 0) sel = prob.chip.color;
+  busy = false;
+  placeRobots(true); updateSelection(); renderTrail(); renderProblem();
+  setStatus(note, note ? 'warn' : '');
+  t0 = performance.now(); tEnd = null;
+  updatePanel();
+}
+
+function newBoard(seed) {
+  board = generateBoard(seed);
+  remaining = [];
+  prob = null; startRobots = null; history = [];
+  renderBoard();
+  renderProblem();
+  newProblem(true);
+}
+
+/* =========================================================
+   成績表示
+   ========================================================= */
+function renderStats() {
+  const p = stats.played;
+  $('statsKv').innerHTML = p === 0 ? '<span class="sub">まだ記録がありません</span><span></span>' :
+    `<span class="k">解いた問題</span><span>${p} 問</span>
+     <span class="k">最短解の割合</span><span>${(stats.optimal / p * 100).toFixed(0)}%（${stats.optimal}問）</span>
+     <span class="k">平均の超過手数</span><span>${(stats.excess / p).toFixed(2)} 手</span>
+     <span class="k">平均タイム</span><span>${fmtTime(stats.time / p)}</span>`;
+  $('recentBody').innerHTML = stats.recent.map((e, k) =>
+    `<tr><td>${k + 1}${e.hint ? ' <span class="sub">(ヒント)</span>' : ''}</td><td>${e.n}</td><td>${e.opt}${e.n === e.opt ? ' ✓' : ''}</td><td>${fmtTime(e.time)}</td></tr>`).join('');
+}
+
+/* =========================================================
+   入力（キーボード・ボタン・タッチ）
+   ========================================================= */
+function inputMove(d) {
+  if (playing || busy) return;
+  if (performance.now() < animUntil - 40) return; // アニメ中の連打を抑制
+  move(sel, d);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
+    if (e.key === 'Enter' && e.target.id === 'bidInput') { doBid(); e.target.blur(); }
+    return;
+  }
+  const k = e.key;
+  const dirMap = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, W: 0, D: 1, S: 2, A: 3 };
+  if (k in dirMap) { e.preventDefault(); inputMove(dirMap[k]); }
+  else if (k >= '1' && k <= '5' && +k <= robots.length) { sel = +k - 1; updateSelection(); }
+  else if (k === 'z' || k === 'Z' || k === 'Backspace') { e.preventDefault(); undo(); }
+  else if (k === 'Escape') resetPos();
+  else if (k === 'Enter') { if (!busy) newProblem(); }
+  else if (k === 'h' || k === 'H') showHint();
+});
+
+// 盤面のタップ・スワイプ
+let ptr = null;
+svg.addEventListener('pointerdown', e => {
+  const rg = e.target.closest('.robot');
+  ptr = { x: e.clientX, y: e.clientY, robot: rg ? +rg.dataset.i : -1, id: e.pointerId };
+  if (ptr.robot >= 0) { sel = ptr.robot; updateSelection(); }
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointerup', e => {
+  if (!ptr || ptr.id !== e.pointerId) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+  const wasRobot = ptr.robot;
+  ptr = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
+    inputMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+    return;
+  }
+  if (wasRobot >= 0) return;
+  // 選択中ロボットと同じ行・列のマスをタップ → その方向へ移動
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const lp = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const c = Math.floor(lp.x / S), r = Math.floor(lp.y / S);
+  if (c < 0 || c >= N || r < 0 || r >= N) return;
+  const rr = robots[sel] >> 4, rc = robots[sel] & 15;
+  if (r === rr && c !== rc) inputMove(c > rc ? 1 : 3);
+  else if (c === rc && r !== rr) inputMove(r > rr ? 2 : 0);
+});
+svg.addEventListener('pointercancel', () => { ptr = null; });
+
+// ロボット選択ボタン
+function renderRobotButtons() {
+  $('rsel').innerHTML = COLORS.slice(0, robotCount()).map((c, i) =>
+    `<button data-i="${i}" style="background:var(--${c});${c === 'y' ? 'color:#2a2200' : ''}" aria-label="${COLOR_NAMES[i]}ロボット">${i + 1}</button>`).join('');
+  updateSelectionButtons();
+}
+function updateSelectionButtons() { document.querySelectorAll('#rsel button').forEach((b, i) => b.classList.toggle('on', i === sel)); }
+renderRobotButtons();
+$('rsel').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { sel = +b.dataset.i; updateSelection(); } });
+document.querySelectorAll('.dpad button').forEach(b => b.addEventListener('click', () => inputMove(+b.dataset.d)));
+
+$('btnUndo').onclick = undo;
+$('btnReset').onclick = resetPos;
+$('btnHint').onclick = showHint;
+$('miniHint').onclick = showHint;
+$('miniNext').onclick = () => newProblem();
+$('btnSolution').onclick = playSolution;
+$('btnNext').onclick = () => newProblem();
+$('btnBid').onclick = doBid;
+// ランダムな盤面：普通の12区画から（設定で斜め壁の4区画も含める）
+function randomBoardId() {
+  const pool = [...Array(settings.diag ? 16 : 12).keys()];
+  shuffle(pool);
+  return encodeBoard(pool.slice(0, 4));
+}
+$('btnNewBoard').onclick = () => newBoard(randomBoardId());
+$('btnLoadSeed').onclick = () => {
+  const v = parseInt($('seedInput').value, 10);
+  if (validBoard(v)) newBoard(v);
+  else { $('tileMsg').textContent = 'その番号の盤面はありません（4か所の区画が重複しています）'; $('tileMsg').style.color = 'var(--warn)'; }
+};
+$('presetBtns').innerHTML = PRESETS.map((p, b) => `<button data-b="${b}">盤${'ABCD'[b]}${b === 3 ? '（斜め）' : ''}</button>`).join('');
+$('presetBtns').addEventListener('click', e => { const t = e.target.closest('button'); if (t) newBoard(encodeBoard(PRESETS[+t.dataset.b])); });
+
+// 区画の手動選択欄
+{
+  const opts = QUADS.map((_, qi) => `<option value="${qi}">${quadName(qi)}</option>`).join('');
+  $('tileGrid').innerHTML = POS_NAMES.map((n, q) =>
+    `<label class="sub" for="tileSel${q}">${n}</label><select id="tileSel${q}">${opts}</select>`).join('');
+  // 表示順を「左上 右上 / 左下 右下」にする
+  const grid = $('tileGrid'), kids = [...grid.children];
+  grid.append(kids[0], kids[1], kids[2], kids[3], kids[6], kids[7], kids[4], kids[5]);
+}
+$('btnApplyTiles').onclick = () => {
+  const id = encodeBoard([0, 1, 2, 3].map(q => +$('tileSel' + q).value));
+  if (id < 0) { $('tileMsg').textContent = '同じ区画が重複しています'; $('tileMsg').style.color = 'var(--warn)'; return; }
+  newBoard(id);
+};
+$('btnClearStats').onclick = () => {
+  if (!confirm('成績をリセットしますか？')) return;
+  stats = { played: 0, optimal: 0, excess: 0, time: 0, recent: [] };
+  saveJSON('rebound-robo-stats-v1', stats); renderStats();
+};
+
+// 設定
+$('selMin').innerHTML = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}">${n}手以上</option>`).join('');
+$('selMode').value = settings.mode;
+$('selMin').value = settings.minMoves;
+$('chkTrail').checked = settings.trail;
+$('chkDiag').checked = settings.diag;
+$('chkBlack').checked = settings.black;
+$('chkBlack').onchange = e => {
+  settings.black = e.target.checked; saveJSON('rebound-robo-settings', settings);
+  if (sel >= robotCount()) sel = 0;
+  renderRobotButtons(); newProblem(true);
+};
+$('chkDiag').onchange = e => { settings.diag = e.target.checked; saveJSON('rebound-robo-settings', settings); };
+$('selMode').onchange = e => { settings.mode = e.target.value; saveJSON('rebound-robo-settings', settings); };
+$('selMin').onchange = e => { settings.minMoves = +e.target.value; saveJSON('rebound-robo-settings', settings); };
+$('chkTrail').onchange = e => { settings.trail = e.target.checked; saveJSON('rebound-robo-settings', settings); renderTrail(); };
+
+/* ---- アプリ化：オフライン用スクリプトの登録（Webサーバー上で開いたときだけ） ---- */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* 登録できなくてもゲームは動く */ });
+}
+
+/* ---- 起動 ---- */
+renderStats();
+timerId = setInterval(tick, 100);
+newBoard(encodeBoard(PRESETS[0]));
+</script>
+</body>
+</html>
