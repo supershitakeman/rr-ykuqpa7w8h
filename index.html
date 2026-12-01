@@ -20,18 +20,21 @@
   --grid:#d6ccb8; --cell:#efe8da; --wall:#3b2f25; --center:#4a3d31;
   --accent:#3e63dd; --ok:#2f9e63; --warn:#c2410c;
   --r:#e5484d; --g:#2f9e63; --b:#3e63dd; --y:#e2b500; --k:#2b2b30;
+  --trail-k:#2b2b30;   /* 黒ロボットの軌跡（ダークモードでは白） */
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#16171a; --panel:#1f2024; --text:#ecebe8; --muted:#9b9a96; --line:#30323a;
     --grid:#3a3c43; --cell:#26272c; --wall:#efe7d8; --center:#43454d;
     --accent:#7c96f0; --ok:#4cc38a; --warn:#f08c4a;
+    --trail-k:#ffffff;
   }
 }
 :root[data-theme="dark"]{
   --bg:#16171a; --panel:#1f2024; --text:#ecebe8; --muted:#9b9a96; --line:#30323a;
   --grid:#3a3c43; --cell:#26272c; --wall:#efe7d8; --center:#43454d;
   --accent:#7c96f0; --ok:#4cc38a; --warn:#f08c4a;
+  --trail-k:#ffffff;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);
@@ -109,6 +112,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 .centerBlock{fill:var(--center)}
 .tgt{opacity:.38;transition:opacity .2s}
 .tgt.active{opacity:1}
+.tgt.done{opacity:0}   /* 消していくモードでクリア済み */
 #goalRing{fill:none;stroke:var(--text);stroke-width:2.5;stroke-dasharray:6 4;animation:spin 1.2s linear infinite}
 @keyframes spin{to{stroke-dashoffset:-20}}
 .robot{transition-property:transform;transition-timing-function:cubic-bezier(.25,.8,.3,1);cursor:pointer}
@@ -135,7 +139,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
     <section>
       <div class="miniBar" id="miniBar">
         <svg id="miniIcon" viewBox="-20 -20 40 40"></svg>
-        <div class="mg"><span id="miniGoal">—</span><small id="miniStatus"></small></div>
+        <div class="mg"><span id="miniGoal">—</span> <small id="miniLeft"></small><small id="miniStatus"></small></div>
         <div class="mt"><span id="miniTimer">0:00.0</span><br><span id="miniMoves">0手</span> / 最短<span id="miniOpt">?</span></div>
         <button id="miniHint">ヒント</button>
         <button id="miniNext" class="primary">次へ</button>
@@ -166,6 +170,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
           <div>
             <div class="goalText" id="goalText">—</div>
             <div class="sub" id="goalSub"></div>
+            <div class="sub" id="clearInfo"></div>
           </div>
         </div>
         <div class="row" style="margin-top:10px;gap:20px">
@@ -195,6 +200,13 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
           <select id="selMode">
             <option value="continue">前の問題の位置から継続</option>
             <option value="random">毎回ランダム</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="selGoal">目的地</label>
+          <select id="selGoal">
+            <option value="endless">エンドレス（ずっと出題）</option>
+            <option value="clear">解いたら消していく</option>
           </select>
         </div>
         <div class="row">
@@ -481,7 +493,7 @@ let busy = false, playing = false, animUntil = 0;
 let remaining = [];          // まだ出題していない目標チップの番号
 let genToken = 0;
 
-const settings = loadJSON('rebound-robo-settings', { mode: 'continue', minMoves: 3, trail: true, diag: false, black: false });
+const settings = loadJSON('rebound-robo-settings', { mode: 'continue', goalMode: 'endless', minMoves: 3, trail: true, diag: false, black: false });
 const robotCount = () => settings.black ? 5 : 4;
 let stats = loadJSON('rebound-robo-stats-v1', { played: 0, optimal: 0, excess: 0, time: 0, recent: [] });
 
@@ -630,6 +642,14 @@ function renderProblem() {
     : `${COLOR_NAMES[prob.chip.color]}ロボット（${prob.chip.color + 1}）を移動`;
 }
 
+// 消していくモード：クリア済みの目的地を盤面から消し、残り数を表示する
+function renderCleared() {
+  const on = settings.goalMode === 'clear';
+  board.targets.forEach((t, k) => $('tgt' + k).classList.toggle('done', on && !remaining.includes(k)));
+  $('clearInfo').textContent = on ? `目的地 残り ${remaining.length} / ${board.targets.length}` : '';
+  $('miniLeft').textContent = on ? `残${remaining.length}` : '';
+}
+
 function renderTrail() {
   const g = $('trail');
   if (!settings.trail) { g.innerHTML = ''; return; }
@@ -637,8 +657,10 @@ function renderTrail() {
   for (const m of history) {
     const o = (m.i - 1.5) * 3; // ロボットごとに少しずらして重なりを避ける
     const pts = m.path.map(c => `${cx(c) + o},${cy(c) + o}`).join(' ');
-    h += `<polyline points="${pts}" style="stroke:var(--${COLORS[m.i]})"/>`;
-    h += `<circle cx="${cx(m.from) + o}" cy="${cy(m.from) + o}" r="4" style="fill:var(--${COLORS[m.i]})"/>`;
+    // 軌跡の色（黒ロボットはダークモードで白になる --trail-k を使う）
+    const col = m.i === 4 ? 'var(--trail-k)' : `var(--${COLORS[m.i]})`;
+    h += `<polyline points="${pts}" style="stroke:${col}"/>`;
+    h += `<circle cx="${cx(m.from) + o}" cy="${cy(m.from) + o}" r="4" style="fill:${col}"/>`;
   }
   g.innerHTML = h;
 }
@@ -733,6 +755,12 @@ function onSolved() {
     msg = `ゴール！ ${n}手`;
   }
   if (bid && !viewedSolution) msg += n <= bid.n ? `／宣言 ${bid.n}手 達成` : `／宣言 ${bid.n}手 失敗`;
+  // 消していくモード：クリアした目的地を盤面から消す
+  if (settings.goalMode === 'clear') {
+    remaining = remaining.filter(k => k !== prob.tIdx);
+    renderCleared();
+    msg += remaining.length === 0 ? `／全${board.targets.length}か所クリア！ 次の問題で最初からです 🏁` : `／残り${remaining.length}か所`;
+  }
   setStatus(msg, cls);
   if (!recorded && !viewedSolution && r.status === 'found') {
     recorded = true;
@@ -754,7 +782,11 @@ function undo() {
   robots[m.i] = m.from;
   placeRobots(false, m.i, 2);
   renderTrail();
-  if (solved && !isGoal(robots)) { solved = false; tEnd = null; setStatus(''); }
+  if (solved && !isGoal(robots)) {
+    solved = false; tEnd = null; setStatus('');
+    // 消していくモードでゴールを取り消したら、その目的地を戻す
+    if (settings.goalMode === 'clear' && !remaining.includes(prob.tIdx)) { remaining.push(prob.tIdx); renderCleared(); }
+  }
   updatePanel();
 }
 function resetPos() {
@@ -763,7 +795,10 @@ function resetPos() {
   history = [];
   placeRobots(false, -1, 3);
   renderTrail();
-  if (solved) { solved = false; tEnd = null; setStatus(''); }
+  if (solved) {
+    solved = false; tEnd = null; setStatus('');
+    if (settings.goalMode === 'clear' && !remaining.includes(prob.tIdx)) { remaining.push(prob.tIdx); renderCleared(); }
+  }
   updatePanel();
 }
 
@@ -825,17 +860,35 @@ async function newProblem(freshRobots = false) {
   // 継続モード：前の問題を解いていればその位置、解いていなければ開始位置から
   const baseRobots = randomMode ? null : (solved ? robots.slice() : startRobots.slice());
   const minM = Math.max(2, settings.minMoves);
-  if (remaining.length === 0) remaining = board.targets.map((_, k) => k);
+  const clearMode = settings.goalMode === 'clear';
+  const allIdx = board.targets.map((_, k) => k);
+  if (remaining.length === 0) {
+    // 1周が終わったら全部の目的地を戻す（消していくモードでは盤面のチップも元に戻す）
+    remaining = allIdx.slice();
+    renderCleared();
+  }
 
-  const candidates = randomMode ? [] : shuffle(remaining.slice());
-  const maxAttempts = randomMode ? 120 : candidates.length;
+  // 目的地の候補順：
+  //  ・まだ出していない（消していくモードでは未クリアの）目的地を先に
+  //  ・エンドレスでは、それが全部ダメなら出題済みの目的地にも変更して探す
+  //  ・消していくモードで「次へ」を押したときは、今の目的地を後回しにする
+  let primary = shuffle(remaining.slice());
+  if (clearMode && prob && primary.length > 1) primary = primary.filter(k => k !== prob.tIdx).concat([prob.tIdx]);
+  const secondary = clearMode ? [] : shuffle(allIdx.filter(k => !remaining.includes(k)));
+  const candidates = primary.concat(secondary);
+  // ランダム配置は120回まで。継続モードで目的地を全部試してもダメなら、最後の手段としてロボットを置き直す
+  const maxAttempts = randomMode ? 120 : candidates.length + 60;
   const tStart = performance.now();
   let best = null, accepted = null;
 
   for (let a = 0; a < maxAttempts; a++) {
-    const tIdx = randomMode ? remaining[Math.floor(Math.random() * remaining.length)] : candidates[a];
+    // 目的地の変更だけで（下限未満でも）解ける問題があれば、ロボットは動かさない
+    if (!randomMode && a === candidates.length && best) break;
+    const useRandom = randomMode || a >= candidates.length;
+    const tIdx = randomMode ? primary[Math.floor(Math.random() * primary.length)]
+      : a < candidates.length ? candidates[a] : primary[Math.floor(Math.random() * primary.length)];
     const t = board.targets[tIdx];
-    const rs = randomMode ? randomRobots() : baseRobots;
+    const rs = useRandom ? randomRobots() : baseRobots;
     const chip = { color: t.color, shape: t.shape };
     // すでにゴール状態のものは除外
     if (chip.color >= 0 ? rs[chip.color] === t.cell : rs.includes(t.cell)) continue;
@@ -843,7 +896,7 @@ async function newProblem(freshRobots = false) {
       diagType: board.hasDiag ? board.diagType : null, diagColor: board.hasDiag ? board.diagColor : null });
     if (my !== genToken) return; // 新しい要求が来たら破棄
     const len = res.status === 'found' ? res.length : res.status === 'limit' ? 99 : -1;
-    const cand = { tIdx, chip, cell: t.cell, res, robots: rs.slice(), len };
+    const cand = { tIdx, chip, cell: t.cell, res, robots: rs.slice(), len, relocated: !randomMode && useRandom };
     if (len >= minM && len < 99) { accepted = cand; break; }
     // 下限を満たさない場合の予備：下限に近い・解けるものを優先
     if (len >= 2 && len < 99 && (!best || len > best.len)) best = cand;
@@ -857,9 +910,11 @@ async function newProblem(freshRobots = false) {
     note = `※ 条件（最短${minM}手以上）を満たす配置が見つからず、最短${accepted.len}手の問題です`;
     if (!randomMode) note += '（「毎回ランダム」なら見つかりやすくなります）';
   }
+  if (accepted.relocated) note = '※ 今の配置では残りの目的地がどれも1手以内だったため、ロボットを置き直しました' + (note ? '／' + note.slice(2) : '');
 
   prob = accepted;
-  remaining = remaining.filter(k => k !== prob.tIdx);
+  // エンドレス：出題した時点で候補から外す。消していくモード：クリアしたときに外す（onSolved）
+  if (!clearMode) remaining = remaining.filter(k => k !== prob.tIdx);
   robots = prob.robots.slice();
   startRobots = prob.robots.slice();
   history = []; solved = false; recorded = false; viewedSolution = false; hintLevel = 0; bid = null;
@@ -1016,6 +1071,14 @@ $('chkBlack').onchange = e => {
 };
 $('chkDiag').onchange = e => { settings.diag = e.target.checked; saveJSON('rebound-robo-settings', settings); };
 $('selMode').onchange = e => { settings.mode = e.target.value; saveJSON('rebound-robo-settings', settings); };
+$('selGoal').value = settings.goalMode;
+$('selGoal').onchange = e => {
+  // 目的地の出し方を変えたら、目的地を全部戻して数え直す
+  settings.goalMode = e.target.value; saveJSON('rebound-robo-settings', settings);
+  remaining = board.targets.map((_, k) => k);
+  if (settings.goalMode === 'endless' && prob) remaining = remaining.filter(k => k !== prob.tIdx);
+  renderCleared();
+};
 $('selMin').onchange = e => { settings.minMoves = +e.target.value; saveJSON('rebound-robo-settings', settings); };
 $('chkTrail').onchange = e => { settings.trail = e.target.checked; saveJSON('rebound-robo-settings', settings); renderTrail(); };
 
