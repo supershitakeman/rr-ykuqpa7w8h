@@ -1,5 +1,5 @@
 // オフライン用スクリプト（make_app.py が自動生成）
-const CACHE = 'rebound-robo-20261201154138';
+const CACHE = 'rebound-robo-20261202100231';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

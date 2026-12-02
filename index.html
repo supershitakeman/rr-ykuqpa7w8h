@@ -229,6 +229,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
           <button id="btnApplyTiles">この組み合わせで開始</button>
         </div>
         <div class="row"><span class="sub">PDFの盤そのまま：</span><span class="row" id="presetBtns" style="gap:6px"></span></div>
+        <div class="row"><span class="sub">盤の区画を並べ替え：</span><span class="row" id="shuffleBtns" style="gap:6px"></span></div>
         <div class="row">
           <button id="btnNewBoard">ランダムな組み合わせ</button>
           <label class="sub"><input type="checkbox" id="chkDiag"> 斜め壁の区画も使う</label>
@@ -1036,6 +1037,15 @@ $('btnLoadSeed').onclick = () => {
 };
 $('presetBtns').innerHTML = PRESETS.map((p, b) => `<button data-b="${b}">盤${'ABCD'[b]}${b === 3 ? '（斜め）' : ''}</button>`).join('');
 $('presetBtns').addEventListener('click', e => { const t = e.target.closest('button'); if (t) newBoard(encodeBoard(PRESETS[+t.dataset.b])); });
+// 1つの盤（A〜D）の4区画だけを使い、置き場所をランダムに入れ替える
+// （区画は置き場所に合わせて90度単位で自動回転される。4×3×2×1＝24通り。今と同じ並びは避ける）
+$('shuffleBtns').innerHTML = PRESETS.map((p, b) => `<button data-b="${b}" title="盤${'ABCD'[b]}の4区画をランダムに並べ替え">${'ABCD'[b]}🔀</button>`).join('');
+$('shuffleBtns').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  let pos;
+  do { pos = shuffle(PRESETS[+t.dataset.b].slice()); } while (pos.every((v, q) => v === board.pos[q]));
+  newBoard(encodeBoard(pos));
+});
 
 // 区画の手動選択欄
 {
